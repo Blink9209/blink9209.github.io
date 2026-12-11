@@ -9,13 +9,13 @@ on:
     - cron: '0 0 * * *'
   # 允许手动触发
   workflow_dispatch:
-  # 当有提交时也可以触发（可选）
+  # 仅当脚本变更时触发（注意：不要再监听 _posts/**，
+  # 否则工作流自己提交的文章会再次触发本工作流，形成无限循环）
   push:
     branches:
       - main
     paths:
       - 'scripts/**'
-      - '_posts/**'
 
 # 设置环境变量解决 Node.js 弃用问题
 env:
@@ -29,7 +29,7 @@ permissions:
 # 设置并发组
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -38,7 +38,7 @@ jobs:
       contents: write
       pages: write
       id-token: write
-    
+
     steps:
       # 1. 检出代码
       - name: Checkout repository
@@ -46,32 +46,32 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.GH_TOKEN }}
-      
+
       # 2. 设置 Python 环境
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      
+
       # 3. 安装依赖
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install requests feedparser python-dateutil pyyaml
-      
+
       # 4. 生成博客内容
       - name: Generate blog post
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
           python scripts/generate_post.py
-      
+
       # 5. 配置 Git
       - name: Configure Git
         run: |
           git config --global user.name 'Blink9209'
           git config --global user.email 'chenwj9209@163.com'
-      
+
       # 6. 提交更改
       - name: Commit and push
         run: |
